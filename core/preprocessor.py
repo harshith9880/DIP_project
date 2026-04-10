@@ -17,7 +17,7 @@ def load_image(path: str) -> np.ndarray:
     return img
 
 
-def to_grayscale(img: np.ndarray) -> np.ndarray:
+def to_grayscale(img: np.ndarray) -> np.ndarray: 
     """Convert any image to grayscale."""
     if len(img.shape) == 2:
         return img

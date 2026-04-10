@@ -6,11 +6,14 @@ Run with: streamlit run app.py
 """
 
 import io
+import os
 import time
 import numpy as np
 import cv2
 import streamlit as st
 from PIL import Image
+from dotenv import load_dotenv
+load_dotenv()
 
 # Must be first Streamlit call
 st.set_page_config(
@@ -347,6 +350,21 @@ with st.sidebar:
     background_color = hex_to_bgr(bg_col_hex)
 
     st.markdown("---")
+    st.markdown("### 🤖 AI Enhancement")
+    use_semantic = st.toggle(
+        "✨ Semantic Coloring (AI)",
+        value=False,
+        help="Uses Gemini AI to identify regions (sky, face, grass, etc.) and assign "
+             "palette colors semantically. Requires GEMINI_API_KEY in environment.",
+    )
+    if use_semantic:
+        st.info("AI will label each region before coloring. "
+                "Makes one Gemini API call per image.")
+        if not os.environ.get("GEMINI_API_KEY"):
+            st.warning("⚠️ GEMINI_API_KEY not found in environment. "
+                       "Add it to your .env file.")
+
+    st.markdown("---")
     st.caption("ArtifySketch v1.0 · DIP Project")
 
 
@@ -409,6 +427,7 @@ with result_col:
                 shuffle_colors=shuffle_colors,
                 color_seed=color_seed,
                 apply_paint_texture=apply_texture,
+                use_semantic=use_semantic,
             )
             elapsed = time.perf_counter() - t0
 
@@ -426,6 +445,19 @@ with result_col:
 
         output_pil = cv2_to_pil(result["colorized"])
         st.image(output_pil, caption="✨ ArtifySketch Output", use_container_width=True)
+
+        # Show fallback warning if semantic mode was on but AI failed
+        if use_semantic and result.get("semantic_fallback", False):
+            st.warning(
+                "⚠️ AI labeling fell back to defaults — Gemini API call failed "
+                "(quota limit or server error). Colors assigned randomly. "
+                "Check `ai_error.log` in the project folder for details."
+            )
+        elif use_semantic and result.get("semantic_labels"):
+            from collections import Counter
+            label_counts = Counter(result["semantic_labels"].values())
+            labels_str = ", ".join(f"{v}×{k}" for k, v in label_counts.most_common(6))
+            st.success(f"✅ AI labels applied: {labels_str}")
 
         # Stats row
         m1, m2, m3 = st.columns(3)
